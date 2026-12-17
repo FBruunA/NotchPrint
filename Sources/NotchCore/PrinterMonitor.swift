@@ -26,10 +26,15 @@ public enum PrinterAPI {
         s.filename = (ps["filename"] as? String) ?? ""
         s.message = (ps["message"] as? String) ?? ""
         s.elapsed = num(ps["print_duration"]) ?? 0
+        // Match the printer's own touchscreen: progress is the G-code byte position within the file's
+        // print section (gcode_start_byte...gcode_end_byte from the file metadata), and the time left is the
+        // slicer's estimate scaled by what remains. (display_status.progress is a different, time-weighted
+        // number and disagrees with the screen; so does the raw file_position / file_size.)
         var p = num(sd["progress"]) ?? 0
         if let m = meta, let a = m.startByte, let b = m.endByte, b > a, let pos = num(sd["file_position"]) {
             p = (pos - Double(a)) / Double(b - a)
         }
+        let timeWeighted = true
         s.progress = min(1, max(0, p.isFinite ? p : 0))
         if s.phase == .complete { s.progress = 1 }
         if s.phase == .idle { s.progress = 0 }
@@ -39,8 +44,11 @@ public enum PrinterAPI {
         }
         if (s.totalLayers ?? 0) == 0 { s.totalLayers = meta?.layerCount }
         if s.isActiveJob {
-            if s.progress >= 0.03 && s.elapsed > 5 { s.remaining = s.elapsed * (1 - s.progress) / s.progress }
-            else if let est = meta?.estimatedTime { s.remaining = max(0, est - s.elapsed) }
+            if timeWeighted, let est = meta?.estimatedTime, est > 0 {
+                s.remaining = max(0, est * (1 - s.progress))          // same model as the printer screen
+            } else if s.progress >= 0.03 && s.elapsed > 5 {
+                s.remaining = s.elapsed * (1 - s.progress) / s.progress
+            } else if let est = meta?.estimatedTime { s.remaining = max(0, est - s.elapsed) }
         }
         // hottest nozzle (by target, then temperature)
         var best: (t: Double, tg: Double)?
