@@ -247,6 +247,48 @@ struct StatusPeek: View {
     }
 }
 
+/// Bar for displays without a notch: hangs from the top edge and flares out into it with smooth concave
+/// curves (like the shoulders of a real notch), so it reads as part of the screen, not a box on top of it.
+struct BarShape: Shape {
+    var flare: CGFloat = 12
+    var radius: CGFloat = 11
+    func path(in rect: CGRect) -> Path {
+        let h = rect.height, f = flare, r = min(radius, h / 2)
+        let w = rect.width - 2 * f
+        let xl = rect.minX + f, xr = rect.minX + f + w
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: xr, y: rect.minY + f), control: CGPoint(x: xr, y: rect.minY))
+        p.addLine(to: CGPoint(x: xr, y: rect.minY + h - r))
+        p.addArc(tangent1End: CGPoint(x: xr, y: rect.minY + h), tangent2End: CGPoint(x: xr - r, y: rect.minY + h), radius: r)
+        p.addLine(to: CGPoint(x: xl + r, y: rect.minY + h))
+        p.addArc(tangent1End: CGPoint(x: xl, y: rect.minY + h), tangent2End: CGPoint(x: xl, y: rect.minY + h - r), radius: r)
+        p.addLine(to: CGPoint(x: xl, y: rect.minY + f))
+        p.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.minY), control: CGPoint(x: xl, y: rect.minY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The no-notch island: the same flared bar, growing into the full island. `t` 0 = bar, 1 = expanded; the
+/// flared shoulders stay, so the curve follows the whole way open and back.
+struct MorphBarShape: Shape {
+    var t: CGFloat
+    var barW: CGFloat
+    var barH: CGFloat
+    var animatableData: CGFloat { get { t } set { t = newValue } }
+    func path(in rect: CGRect) -> Path {
+        let f: CGFloat = 12
+        let bodyW = barW + (Layout.islandW - barW) * t
+        let h = barH + (Layout.islandH - barH) * t
+        let r = 11 + (28 - 11) * t
+        let total = bodyW + 2 * f
+        let sub = CGRect(x: rect.midX - total / 2, y: rect.minY, width: total, height: h)
+        return BarShape(flare: f, radius: r).path(in: sub)
+    }
+}
+
 /// Collapsed status on displays WITHOUT a notch: a small black bar hung from the top edge, as tall as the
 /// menu bar. Glyph and text on top, a progress line along its bottom edge, so the state is readable at a glance.
 struct StatusBar: View {
@@ -261,8 +303,6 @@ struct StatusBar: View {
         let quiet = phase == .idle || phase == .offline
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         ZStack(alignment: .bottom) {
-            IslandShape(t: 0, notchW: g.notchW, notchH: g.notchH).fill(Color.black.opacity(0.94))
-            IslandShape(t: 0, notchW: g.notchW, notchH: g.notchH).stroke(Color.white.opacity(0.10), lineWidth: 0.5)
             HStack(spacing: 5) {
                 Image(systemName: glyphName(model.state.phase)).font(.system(size: 9, weight: .bold)).foregroundColor(quiet ? .white.opacity(0.45) : c)
                 Text(text).font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -327,10 +367,17 @@ struct RootView: View {
         let t: CGFloat = model.expanded ? 1 : 0
         ZStack(alignment: .top) {
             Color.clear
-            IslandShape(t: t, notchW: g.notchW, notchH: g.notchH)
-                .fill(Color.black)
-                .shadow(color: .black.opacity(model.expanded ? 0.5 : 0), radius: 16, x: 0, y: 8)
-                .animation(Self.spring, value: model.expanded)
+            if g.hasNotch {
+                IslandShape(t: t, notchW: g.notchW, notchH: g.notchH)
+                    .fill(Color.black)
+                    .shadow(color: .black.opacity(model.expanded ? 0.5 : 0), radius: 16, x: 0, y: 8)
+                    .animation(Self.spring, value: model.expanded)
+            } else {
+                MorphBarShape(t: t, barW: g.notchW, barH: g.notchH)
+                    .fill(Color.black)
+                    .shadow(color: .black.opacity(model.expanded ? 0.5 : 0.3), radius: model.expanded ? 16 : 3, x: 0, y: model.expanded ? 8 : 1)
+                    .animation(Self.spring, value: model.expanded)
+            }
             if g.hasNotch {
                 RingView(model: model)
                     .opacity(model.expanded ? 0 : 1)
