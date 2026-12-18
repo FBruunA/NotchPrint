@@ -50,9 +50,10 @@ final class CameraRenderer: @unchecked Sendable {
     /// Main thread. Turn off with `defaults write com.notchprint.island usbGrade -bool false`.
     func setGrade(_ on: Bool) {
         guard on, UserDefaults.standard.object(forKey: "usbGrade") as? Bool ?? true else { layer.filters = nil; return }
-        let gamma = CIFilter(name: "CIGammaAdjust", parameters: ["inputPower": 0.72])
-        let color = CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 1.3, kCIInputContrastKey: 1.12, kCIInputBrightnessKey: 0.02])
-        layer.filters = [gamma, color].compactMap { $0 }
+        // Shadows up, highlights down (so the glare is not amplified), then a touch of contrast and colour.
+        let tone = CIFilter(name: "CIHighlightShadowAdjust", parameters: ["inputShadowAmount": 0.7, "inputHighlightAmount": 0.45])
+        let color = CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 1.25, kCIInputContrastKey: 1.08, kCIInputBrightnessKey: 0.0])
+        layer.filters = [tone, color].compactMap { $0 }
     }
 
     func setEnabled(_ on: Bool) {
