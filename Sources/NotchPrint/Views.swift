@@ -566,8 +566,7 @@ struct RootView: View {
                 Text(now.map { "\(Int($0.rounded()))°" } ?? "—").font(.system(size: 15, weight: .semibold)).monospacedDigit().foregroundColor(.white)
                 Text(t > 0 ? "target \(Int(t))°" : "off").font(.system(size: 8.5)).monospacedDigit().foregroundColor(.white.opacity(0.45))
             }
-            Spacer(minLength: 0)
-        }.frame(width: (Layout.camW - 10) / 2, alignment: .leading)
+        }.frame(width: (Layout.camW - 10) / 2, alignment: .center)
     }
 
     var badge: some View {
