@@ -15,6 +15,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var demoProgress: Double?
     var demoRun: Double?
     var demoPhase: JobPhase?
+    var usbFlag = false
     var stressN: Int?
     var snapshotPath: String?
     var snapshotCollapsed = false
@@ -34,6 +35,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "--demo-run": demoRun = (i + 1 < a.count ? Double(a[i + 1]) : nil) ?? 24; if i + 1 < a.count, Double(a[i + 1]) != nil { i += 1 }
             case "--demo-phase": if i + 1 < a.count { demoPhase = JobPhase(rawValue: a[i + 1]); i += 1 }
             case "--no-hover-delay": noHoverDelay = true
+            case "--usb": model.selectedPath = "/webcam2/"; usbFlag = true
             case "--no-notch": NotchGeometry.forceNoNotch = true
             default: break
             }
@@ -51,9 +53,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Live print camera")
         let host = hostOverride ?? defaults.string(forKey: "printerHost") ?? Settings.defaultHost
         base = Settings.normalizeBase(host) ?? URL(string: "http://\(Settings.defaultHost)/")!
-        model.selectedPath = defaults.string(forKey: "cameraPath") ?? "/webcam/"
+        if !usbFlag { model.selectedPath = defaults.string(forKey: "cameraPath") ?? "/webcam/" }
 
         renderer = CameraRenderer(client: client)
+        renderer.setGrade(model.selectedPath != "/webcam/")   // USB camera gets a colour grade
         renderer.onHasFrame = { [weak self] v in DispatchQueue.main.async { self?.model.hasFrame = v } }
         client.onFrame = { [weak self] seq in self?.renderer.frameArrived(seq) }
         client.onStatus = { [weak self] s in DispatchQueue.main.async { self?.cameraStatusChanged(s) } }
@@ -62,6 +65,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.onSelectCamera = { [weak self] p in
             guard let self else { return }
             self.defaults.set(p, forKey: "cameraPath")
+            self.renderer.setGrade(p != "/webcam/")
             if let u = self.cameraURL { self.renderer.clear(); self.client.setURL(u) }
         }
 

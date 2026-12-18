@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import CoreImage
 import NotchCore
 
 /// Owns the CALayer showing the camera. The MJPEG client stays connected; decoding only happens while enabled.
@@ -42,6 +43,16 @@ final class CameraRenderer: @unchecked Sendable {
         v.layer = layer
         v.wantsLayer = true
         hostView = v
+    }
+
+    /// Colour grade for the USB camera, applied by the compositor (no per-frame CPU): it runs dark with
+    /// flat colour, so lift the shadows, add contrast and a little saturation to sit next to the case camera.
+    /// Main thread. Turn off with `defaults write com.notchprint.island usbGrade -bool false`.
+    func setGrade(_ on: Bool) {
+        guard on, UserDefaults.standard.object(forKey: "usbGrade") as? Bool ?? true else { layer.filters = nil; return }
+        let gamma = CIFilter(name: "CIGammaAdjust", parameters: ["inputPower": 0.72])
+        let color = CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 1.3, kCIInputContrastKey: 1.12, kCIInputBrightnessKey: 0.02])
+        layer.filters = [gamma, color].compactMap { $0 }
     }
 
     func setEnabled(_ on: Bool) {
