@@ -4,7 +4,7 @@ enum Layout {
     static let panelW: CGFloat = 520
     static let panelH: CGFloat = 420
     static let islandW: CGFloat = 440
-    static let islandH: CGFloat = 372
+    static let islandH: CGFloat = 352
     static let camPad: CGFloat = 12
     static let camW: CGFloat = islandW - camPad * 2
     static let camH: CGFloat = (camW * 9 / 16).rounded()
