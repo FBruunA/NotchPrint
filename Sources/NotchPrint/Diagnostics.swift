@@ -60,7 +60,7 @@ extension AppController {
             if !collapsed { panelCtl.setExpanded(true) }
             let start = Date()
             func poll() {
-                let ready = collapsed ? true : (renderer.hasPresented && Date().timeIntervalSince(start) > 1.0)
+                let ready = collapsed ? Date().timeIntervalSince(start) > 2.5 : (renderer.hasPresented && Date().timeIntervalSince(start) > 1.0)
                 if ready || Date().timeIntervalSince(start) > 10 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [self] in capture(path: path, collapsed: collapsed); exit(0) }
                 } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { poll() } }

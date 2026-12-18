@@ -34,6 +34,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "--demo-run": demoRun = (i + 1 < a.count ? Double(a[i + 1]) : nil) ?? 24; if i + 1 < a.count, Double(a[i + 1]) != nil { i += 1 }
             case "--demo-phase": if i + 1 < a.count { demoPhase = JobPhase(rawValue: a[i + 1]); i += 1 }
             case "--no-hover-delay": noHoverDelay = true
+            case "--no-notch": NotchGeometry.forceNoNotch = true
             default: break
             }
             i += 1

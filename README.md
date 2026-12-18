@@ -31,9 +31,19 @@ Built for the **Snapmaker U1** (Klipper + Moonraker). Written in Swift, no depen
   <br><sub>A print from 3 % to done, and a paused print (amber, hollow head).</sub>
 </p>
 
+## Macs and displays without a notch
+
+The layout is chosen per display. If a notched screen is connected, the ring layout is used there. Otherwise (a MacBook Air without a notch, an external display, a closed-lid setup) the app shows a **status bar** instead: a small black bar hung from the top edge of the menu-bar screen, as tall as that screen's menu bar. It shows the state glyph and `42% · 13m` with a thin progress line along its bottom edge, and hover expands the same camera island below it. It re-checks whenever displays are plugged in or removed.
+
+<p align="center">
+  <img src="docs/images/nonotch-printing.png" width="30%"> <img src="docs/images/nonotch-paused.png" width="30%"> <img src="docs/images/nonotch-idle.png" width="30%">
+</p>
+
+Preview it on any Mac with `--no-notch`.
+
 ## Requirements
 
-- macOS 13 or later. Best on a notched MacBook; on other Macs it shows as a pill at the top centre of the screen.
+- macOS 13 or later. Designed for a notched MacBook; other displays get the status-bar layout described above.
 - A Snapmaker U1, or any Klipper printer running Moonraker with the Snapmaker-style `camera-streamer` webcams, reachable on your network. (Tested only on a Snapmaker U1.)
 - Xcode command-line tools (Swift 5.9+) to build it.
 
@@ -56,7 +66,7 @@ open dist/NotchPrint.app
 - **Case / USB** (top right of the camera) switches cameras. The choice is remembered.
 - **Menu bar icon**: printer address, camera, launch at login, quit.
 - Preview flags (handy for judging the design without printing):
-  `--demo-run 20` replays a whole print, `--demo-progress 0.4` freezes a progress, `--demo-phase paused|error|complete|idle|offline|cancelled` shows a state, `--host <ip>` overrides the address.
+  `--demo-run 20` replays a whole print, `--demo-progress 0.4` freezes a progress, `--demo-phase paused|error|complete|idle|offline|cancelled` shows a state, `--host <ip>` overrides the address, `--no-notch` previews the layout for displays without a notch.
 
 ## How it works
 

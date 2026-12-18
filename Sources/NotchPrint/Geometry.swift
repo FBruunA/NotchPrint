@@ -43,9 +43,26 @@ struct NotchGeometry: Equatable {
         return CGDisplayIsBuiltin(id) != 0
     }
 
+    /// Preview/testing: pretend the display has no notch (`--no-notch`).
+    static var forceNoNotch = false
+    /// Width of the status bar shown on displays without a notch.
+    static let barW: CGFloat = 164
+
+    /// A display without a notch: a bar of our own, as tall as that screen's menu bar, centred at the top.
+    private static func barGeometry(on s: NSScreen) -> NotchGeometry {
+        let f = s.frame
+        let menuH = f.maxY - s.visibleFrame.maxY
+        let h = max(26, min(38, menuH > 0 ? menuH : 28))
+        return NotchGeometry(screenFrame: f, notchRect: CGRect(x: f.midX - barW / 2, y: f.maxY - h, width: barW, height: h), hasNotch: false)
+    }
+
+    /// Chooses the screen per display: a notched one if any (the notch layout), otherwise the screen that
+    /// holds the menu bar (the bar layout). Re-run on every screen change, so plugging in or removing a
+    /// display switches the layout.
     static func detect() -> NotchGeometry? {
         let screens = NSScreen.screens
         let d = UserDefaults.standard
+        if forceNoNotch, let s = screens.first { return barGeometry(on: s) }
         if let s = screens.first(where: { $0.safeAreaInsets.top > 0 }) {
             let f = s.frame
             let l = s.auxiliaryTopLeftArea?.width ?? 0
@@ -66,11 +83,8 @@ struct NotchGeometry: Equatable {
             let f = s.frame, w = CGFloat(c[0]), h = CGFloat(c[1])
             return NotchGeometry(screenFrame: f, notchRect: CGRect(x: f.midX - w / 2, y: f.maxY - h, width: w, height: h), hasNotch: true)
         }
-        guard let s = builtin ?? NSScreen.main ?? screens.first else { return nil }
-        let f = s.frame
-        let h: CGFloat = max(24, min(38, f.maxY - s.visibleFrame.maxY - 1))
-        let w: CGFloat = 190
-        return NotchGeometry(screenFrame: f, notchRect: CGRect(x: f.midX - w / 2, y: f.maxY - h, width: w, height: h), hasNotch: false)
+        guard let s = screens.first ?? NSScreen.main else { return nil }   // screens.first is the menu-bar screen
+        return barGeometry(on: s)
     }
 }
 

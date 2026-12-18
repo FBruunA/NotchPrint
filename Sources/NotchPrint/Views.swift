@@ -247,6 +247,49 @@ struct StatusPeek: View {
     }
 }
 
+/// Collapsed status on displays WITHOUT a notch: a small black bar hung from the top edge, as tall as the
+/// menu bar. Glyph and text on top, a progress line along its bottom edge, so the state is readable at a glance.
+struct StatusBar: View {
+    @ObservedObject var model: IslandModel
+    let text: String
+    var body: some View {
+        let g = model.geometry
+        let kind = model.ringKind
+        let phase = kind ?? model.state.phase
+        let c = ink(phase)
+        let prog = CGFloat(model.ringProgress)
+        let quiet = phase == .idle || phase == .offline
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        ZStack(alignment: .bottom) {
+            IslandShape(t: 0, notchW: g.notchW, notchH: g.notchH).fill(Color.black.opacity(0.94))
+            IslandShape(t: 0, notchW: g.notchW, notchH: g.notchH).stroke(Color.white.opacity(0.10), lineWidth: 0.5)
+            HStack(spacing: 5) {
+                Image(systemName: glyphName(model.state.phase)).font(.system(size: 9, weight: .bold)).foregroundColor(quiet ? .white.opacity(0.45) : c)
+                Text(text).font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .foregroundColor(.white.opacity(quiet ? 0.5 : 0.9)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(width: g.notchW - 18, height: g.notchH - 4, alignment: .center)
+            .frame(maxHeight: .infinity, alignment: .top)
+            if !quiet {
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.18))
+                        Capsule().fill(c).frame(width: max(2, w * prog))
+                        if phase == .paused { Capsule().fill(Color.black).frame(width: 2).offset(x: max(0, w * prog - 1)) }
+                    }
+                }
+                .frame(width: g.notchW - 28, height: 2.5)
+                .padding(.bottom, 3)
+                .opacity(phase == .complete || phase == .error ? 1 : 0.95)
+                .animation(reduce ? nil : .easeOut(duration: 0.45), value: prog)
+            }
+        }
+        .frame(width: g.notchW, height: g.notchH)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
 struct Spark: View {
     var values: [Double], target: Double, color: Color
     var body: some View {
@@ -288,15 +331,21 @@ struct RootView: View {
                 .fill(Color.black)
                 .shadow(color: .black.opacity(model.expanded ? 0.5 : 0), radius: 16, x: 0, y: 8)
                 .animation(Self.spring, value: model.expanded)
-            RingView(model: model)
+            if g.hasNotch {
+                RingView(model: model)
+                    .opacity(model.expanded ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: model.expanded)
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: g.notchH + Layout.ringInset + 6)   // clear of the ring, which stays fully visible
+                    StatusPeek(model: model, color: ink(model.ringKind ?? model.state.phase), text: peekText(model.state), phase: model.state.phase)
+                }
                 .opacity(model.expanded ? 0 : 1)
-                .animation(.easeOut(duration: 0.15), value: model.expanded)
-            VStack(spacing: 0) {
-                Color.clear.frame(height: g.notchH + Layout.ringInset + 6)   // clear of the ring, which stays fully visible
-                StatusPeek(model: model, color: ink(model.ringKind ?? model.state.phase), text: peekText(model.state), phase: model.state.phase)
+                .animation(.easeOut(duration: 0.12), value: model.expanded)
+            } else {
+                StatusBar(model: model, text: peekText(model.state))
+                    .opacity(model.expanded ? 0 : 1)
+                    .animation(.easeOut(duration: 0.12), value: model.expanded)
             }
-            .opacity(model.expanded ? 0 : 1)
-            .animation(.easeOut(duration: 0.12), value: model.expanded)
             content(g)
                 .frame(width: Layout.islandW, height: Layout.islandH, alignment: .top)
                 .clipShape(IslandShape(t: 1, notchW: g.notchW, notchH: g.notchH))
@@ -382,7 +431,8 @@ struct RootView: View {
 
     func content(_ g: NotchGeometry) -> some View {
         let s = model.state
-        let sideW = (Layout.islandW - g.notchW) / 2
+        let gap: CGFloat = g.hasNotch ? g.notchW : 0          // no hardware notch: header spans the full width
+        let sideW = (Layout.islandW - gap) / 2
         let c = ink(s.phase)
         let showPct = s.phase == .printing || s.phase == .paused || s.phase == .complete || s.phase == .error
         let innerW = Layout.camW
@@ -394,7 +444,7 @@ struct RootView: View {
                     tag(headWord(s.phase))
                 }
                 .padding(.leading, 20).frame(width: sideW, alignment: .leading)
-                Spacer(minLength: 0).frame(width: g.notchW)
+                Spacer(minLength: 0).frame(width: gap)
                 Text(rightHeader(s)).font(.system(size: 11, weight: .medium)).monospacedDigit()
                     .foregroundColor(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.trailing, 20).frame(width: sideW, alignment: .trailing)
